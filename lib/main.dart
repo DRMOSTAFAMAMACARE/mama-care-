@@ -36,7 +36,7 @@ class MamaCareApp extends StatelessWidget {
           elevation: 0,
           centerTitle: false,
         ),
-        cardTheme: CardThemedata(
+        cardTheme: CardThemeData(
           color: Colors.white,
           elevation: 1,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
