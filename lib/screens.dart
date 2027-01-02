@@ -390,8 +390,8 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('حسابي')),
-    body: const ListView(
-      children: [
+    body: ListView(
+      children: const [
         ListTile(
           leading: Icon(Icons.person),
           title: Text('ملفك الشخصي'),
