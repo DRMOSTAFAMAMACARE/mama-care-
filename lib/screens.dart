@@ -2,11 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const ink = Color(0xFF542846);
-const pink = Color(0xFFC65B8B);
-const pale = Color(0xFFFCE8F0);
-
-bool get hasSupabase => Supabase.instance.isInitialized;
+final supabase = Supabase.instance.client;
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -16,154 +12,158 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final email = TextEditingController();
-  final password = TextEditingController();
-  final phone = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
 
-  bool usePhone = false;
-  String message = '';
+  bool signup = false;
+  bool busy = false;
+  bool obscurePassword = true;
 
-  void testButton(String name) {
-    setState(() {
-      message = 'نجاح الاختبار: زر $name يستجيب للضغط.';
-    });
+  Future<void> submit() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      showMessage('من فضلك أدخل البريد الإلكتروني وكلمة المرور');
+      return;
+    }
+
+    if (password.length < 6) {
+      showMessage('كلمة المرور يجب ألا تقل عن 6 أحرف');
+      return;
+    }
+
+    setState(() => busy = true);
+
+    try {
+      if (signup) {
+        await supabase.auth.signUp(
+          email: email,
+          password: password,
+        );
+
+        if (!mounted) return;
+        showMessage('تم إنشاء الحساب. راجع بريدك الإلكتروني إذا طُلب تأكيده.');
+      } else {
+        await supabase.auth.signInWithPassword(
+          email: email,
+          password: password,
+        );
+
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const MainShell()),
+        );
+      }
+    } on AuthException catch (e) {
+      showMessage(e.message);
+    } catch (e) {
+      showMessage('حدث خطأ أثناء الاتصال. حاول مرة أخرى.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   @override
   void dispose() {
-    email.dispose();
-    password.dispose();
-    phone.dispose();
+    emailController.dispose();
+    passwordController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFFFF5F7),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.favorite, color: pink, size: 58),
-                const SizedBox(height: 8),
+                const Icon(
+                  Icons.favorite,
+                  color: Colors.pink,
+                  size: 75,
+                ),
+                const SizedBox(height: 12),
                 const Text(
                   'Mama Care',
-                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 32,
+                    fontSize: 30,
                     fontWeight: FontWeight.bold,
-                    color: ink,
+                    color: Colors.pink,
                   ),
                 ),
-                const Text(
-                  'ماما كير • رعاية الأم والمرأة في كل مرحلة',
-                  textAlign: TextAlign.center,
+                const SizedBox(height: 8),
+                Text(
+                  signup ? 'إنشاء حساب جديد' : 'مرحباً بك',
+                  style: const TextStyle(fontSize: 20),
                 ),
-                const SizedBox(height: 32),
-
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                      value: false,
-                      label: Text('البريد الإلكتروني'),
-                      icon: Icon(Icons.email_outlined),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      label: Text('رقم الموبايل'),
-                      icon: Icon(Icons.phone_android),
-                    ),
-                  ],
-                  selected: {usePhone},
-                  onSelectionChanged: (v) {
-                    setState(() {
-                      usePhone = v.first;
-                      message = '';
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 18),
-
-                if (usePhone)
-                  TextField(
-                    controller: phone,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم الموبايل مع مفتاح الدولة',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                if (!usePhone)
-                  TextField(
-                    controller: email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'البريد الإلكتروني',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                const SizedBox(height: 12),
-
+                const SizedBox(height: 30),
                 TextField(
-                  controller: password,
-                  obscureText: true,
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
-                    labelText: 'كلمة المرور',
+                    labelText: 'البريد الإلكتروني',
+                    prefixIcon: Icon(Icons.email),
                     border: OutlineInputBorder(),
                   ),
                 ),
-
-                const SizedBox(height: 20),
-
-                FilledButton(
-                  onPressed: () => testButton('تسجيل الدخول'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: pink,
-                    padding: const EdgeInsets.all(16),
-                  ),
-                  child: const Text('تسجيل الدخول'),
-                ),
-
-                const SizedBox(height: 10),
-
-                OutlinedButton(
-                  onPressed: () => testButton('إنشاء حساب'),
-                  child: const Text('إنشاء حساب جديد'),
-                ),
-
-                if (message.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: pale,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      message,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: ink,
-                        fontWeight: FontWeight.bold,
+                const SizedBox(height: 16),
+                TextField(
+                  controller: passwordController,
+                  obscureText: obscurePassword,
+                  decoration: InputDecoration(
+                    labelText: 'كلمة المرور',
+                    prefixIcon: const Icon(Icons.lock),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() {
+                          obscurePassword = !obscurePassword;
+                        });
+                      },
+                      icon: Icon(
+                        obscurePassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                       ),
                     ),
                   ),
-                ],
-
-                const SizedBox(height: 18),
-
-                const Text(
-                  'المعلومات داخل التطبيق للتوعية ولا تغني عن تقييم الطبيب أو خدمات الطوارئ.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.black54,
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton(
+                    onPressed: busy ? null : submit,
+                    child: busy
+                        ? const CircularProgressIndicator(
+                            color: Colors.white,
+                          )
+                        : Text(
+                            signup ? 'إنشاء حساب' : 'تسجيل الدخول',
+                          ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () {
+                          setState(() => signup = !signup);
+                        },
+                  child: Text(
+                    signup
+                        ? 'لديك حساب؟ تسجيل الدخول'
+                        : 'ليس لديك حساب؟ إنشاء حساب جديد',
                   ),
                 ),
               ],
@@ -183,7 +183,7 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  int index = 0;
+  int selectedIndex = 0;
 
   final pages = const [
     HomeScreen(),
@@ -193,180 +193,138 @@ class _MainShellState extends State<MainShell> {
   ];
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: pages[index],
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: index,
-      onDestinationSelected: (v) => setState(() => index = v),
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          label: 'الرئيسية',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.child_friendly_outlined),
-          label: 'رحلة الحمل',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.menu_book_outlined),
-          label: 'الموسوعة',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          label: 'حسابي',
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: pages[selectedIndex],
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() => selectedIndex = index);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'الرئيسية',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.pregnant_woman),
+            label: 'الحمل',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book),
+            label: 'المكتبة',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'حسابي',
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Mama Care ♥')),
-    body: ListView(
-      padding: const EdgeInsets.all(18),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFF7C7D9), Color(0xFFEAD7F0)],
-            ),
-            borderRadius: BorderRadius.circular(24),
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mama Care')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'أهلاً بك في Mama Care ❤️',
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
           ),
-          child: const Text(
-            'أهلاً بكِ في Mama Care\nمساحة آمنة لمتابعة صحتك ورحلتك نحو الأمومة.',
-            style: TextStyle(fontSize: 20, color: ink),
+          const SizedBox(height: 12),
+          const Text(
+            'رفيقك في رحلة الحمل والأمومة.',
+            style: TextStyle(fontSize: 17),
           ),
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'ابدئي من هنا',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: ink,
+          const SizedBox(height: 24),
+          _HomeCard(
+            title: 'متابعة الحمل',
+            subtitle: 'معلومات ونصائح لمراحل الحمل',
+            icon: Icons.pregnant_woman,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const PregnancyScreen(),
+                ),
+              );
+            },
           ),
-        ),
-        const FeatureTile(
-          icon: Icons.calendar_month,
-          title: 'حساب موعد الولادة',
-          subtitle: 'احسبي الموعد المتوقع',
-        ),
-        const FeatureTile(
-          icon: Icons.pregnant_woman,
-          title: 'تطور الحمل',
-          subtitle: 'أسبوعاً بأسبوع',
-        ),
-        const FeatureTile(
-          icon: Icons.health_and_safety,
-          title: 'صحة المرأة',
-          subtitle: 'معلومات موثوقة',
-        ),
-        const FeatureTile(
-          icon: Icons.medical_information,
-          title: 'المواعيد والمتابعة',
-          subtitle: 'سجلي ملاحظاتك',
-        ),
-      ],
-    ),
-  );
+          _HomeCard(
+            title: 'المكتبة الطبية',
+            subtitle: 'مقالات ومعلومات طبية',
+            icon: Icons.menu_book,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const LibraryScreen(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class FeatureTile extends StatelessWidget {
-  final IconData icon;
+class _HomeCard extends StatelessWidget {
   final String title;
   final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
 
-  const FeatureTile({
-    super.key,
-    required this.icon,
+  const _HomeCard({
     required this.title,
     required this.subtitle,
+    required this.icon,
+    required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      leading: Icon(icon, color: pink),
-      title: Text(title),
-      subtitle: Text(subtitle),
-    ),
-  );
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(icon, color: Colors.pink, size: 35),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.arrow_forward_ios),
+      ),
+    );
+  }
 }
 
-class PregnancyScreen extends StatefulWidget {
+class PregnancyScreen extends StatelessWidget {
   const PregnancyScreen({super.key});
 
   @override
-  State<PregnancyScreen> createState() => _PregnancyScreenState();
-}
-
-class _PregnancyScreenState extends State<PregnancyScreen> {
-  DateTime? lmp;
-  DateTime? due;
-
-  Future<void> chooseDate() async {
-    final d = await showDatePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDate: DateTime.now().subtract(
-        const Duration(days: 60),
-      ),
-    );
-
-    if (d != null) {
-      setState(() {
-        lmp = d;
-        due = d.add(const Duration(days: 280));
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final days =
-        lmp == null ? 0 : DateTime.now().difference(lmp!).inDays;
-    final week = (days ~/ 7).clamp(0, 42);
-    final day = days < 0 ? 0 : days % 7;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('رحلة الحمل')),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.pregnant_woman,
-                    color: pink,
-                    size: 48,
-                  ),
-                  const Text('تابعي حملك خطوة بخطوة'),
-                  FilledButton(
-                    onPressed: chooseDate,
-                    child: const Text(
-                      'أدخلي تاريخ أول يوم من آخر دورة',
-                    ),
-                  ),
-                  if (lmp != null) ...[
-                    Text('عمر الحمل: $week أسبوع و$day يوم'),
-                    Text(
-                      'موعد الولادة المتوقع: ${due!.day}/${due!.month}/${due!.year}',
-                    ),
-                  ],
-                ],
-              ),
-            ),
+      appBar: AppBar(title: const Text('متابعة الحمل')),
+      body: const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'مرحباً بك في قسم متابعة الحمل.\n'
+            'سيتم إضافة محتوى أسابيع الحمل والمتابعة الطبية هنا.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -375,65 +333,85 @@ class _PregnancyScreenState extends State<PregnancyScreen> {
 class LibraryScreen extends StatelessWidget {
   const LibraryScreen({super.key});
 
-  static const topics = [
-    'أعراض الحمل الشائعة',
-    'علامات الخطر أثناء الحمل',
-    'التغذية أثناء الحمل',
-    'الولادة والقيصرية',
-    'الدورة الشهرية',
-    'تكيس المبايض والخصوبة',
-    'ما بعد الولادة والرضاعة',
-  ];
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('الموسوعة الطبية')),
-    body: ListView(
-      children: topics.map((topic) => ListTile(
-        leading: const Icon(Icons.favorite, color: pink),
-        title: Text(topic),
-      )).toList(),
-    ),
-  );
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('المكتبة الطبية')),
+      body: const Center(
+        child: Text(
+          'المقالات والمعلومات الطبية ستظهر هنا.',
+          style: TextStyle(fontSize: 18),
+        ),
+      ),
+    );
+  }
 }
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  Future<void> logout(BuildContext context) async {
+    await supabase.auth.signOut();
+
+    if (!context.mounted) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const AuthScreen()),
+      (route) => false,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('حسابي')),
-    body: const ListView(
-      children: [
-        ListTile(
-          leading: Icon(Icons.person),
-          title: Text('ملفك الشخصي'),
-        ),
-        ListTile(
-          leading: Icon(Icons.notifications_outlined),
-          title: Text('التنبيهات'),
-        ),
-        ListTile(
-          leading: Icon(Icons.privacy_tip_outlined),
-          title: Text('الخصوصية وحماية البيانات'),
-        ),
-        ListTile(
-          leading: Icon(Icons.support_agent),
-          title: Text('الدعم والمساعدة'),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final user = supabase.auth.currentUser;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('حسابي')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const CircleAvatar(
+            radius: 40,
+            child: Icon(Icons.person, size: 45),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'بيانات الحساب',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          ListTile(
+            leading: const Icon(Icons.email),
+            title: const Text('البريد الإلكتروني'),
+            subtitle: Text(user?.email ?? 'غير مسجل'),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: () => logout(context),
+            icon: const Icon(Icons.logout),
+            label: const Text('تسجيل الخروج'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('لوحة إدارة Mama Care')),
-    body: const Center(
-      child: Text('لوحة إدارة Mama Care'),
-    ),
-  );
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('لوحة التحكم')),
+      body: const Center(
+        child: Text(
+          'لوحة إدارة المحتوى',
+          style: TextStyle(fontSize: 20),
+        ),
+      ),
+    );
+  }
 }
