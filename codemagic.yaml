@@ -7,6 +7,9 @@ workflows:
 
     environment:
       flutter: stable
+      vars:
+        SUPABASE_URL: "https://mhaoqqahtfrslmzaufir.supabase.co"
+        SUPABASE_ANON_KEY: "sb_publishable_xtr4CngHTjVWlw-FHxs5rw_kcEU985q"
 
     scripts:
       - name: Generate Android platform
@@ -17,7 +20,11 @@ workflows:
         script: flutter pub get
 
       - name: Build Android APK
-        script: flutter build apk --release
+        script: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL=$SUPABASE_URL \
+            --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
 
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
+
